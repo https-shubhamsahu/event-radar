@@ -25,16 +25,20 @@ const TALK_RE = /\b(panel(s|ists?)?|speakers?|keynotes?|fireside|talks?|workshop
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function getJSON(path, params = {}) {
-  const url = new URL(API + path);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+async function fetchJSON(url, timeoutMs) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(url, { headers: { accept: "application/json" } });
+    const res = await fetch(url, { headers: { accept: "application/json" }, ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
     if (res.ok) return res.json();
     if (res.status === 429 || res.status >= 500) { await sleep(1500 * (attempt + 1)); continue; }
     throw new Error(`${res.status} ${url.pathname}`);
   }
   throw new Error(`gave up on ${url.pathname}`);
+}
+
+function getJSON(path, params = {}) {
+  const url = new URL(API + path);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  return fetchJSON(url);
 }
 
 async function discover(params) {
@@ -116,6 +120,8 @@ async function main() {
       area: geo.full_address || geo.description || "Mumbai",
       city: geo.city || "Mumbai",
       hosts: (d?.hosts || c.hosts || []).map((h) => h.name).filter(Boolean).slice(0, 3),
+      // Luma has no person/group flag: a host with no first+last name pair, or named like its calendar, is a group.
+      groupHosts: (d?.hosts || c.hosts || []).filter((h) => h.name && (!h.first_name || !h.last_name || h.name === (d?.calendar || c.calendar)?.name)).map((h) => h.name).slice(0, 3),
       going: c.guest_count || 0,
       food: uniq(text.match(FOOD_RE) || []),
       talks: uniq(text.match(TALK_RE) || []),
@@ -136,16 +142,32 @@ async function main() {
 
   const builtAt = new Date().toISOString();
   // First time each event was listed here: the honest "on sale from" date for Google's offers.validFrom.
-  // docs/ is not committed, so CI reads the previous run from the live site.
+  // docs/ is not committed, so CI reads the previous run from the live site. `seen` is {eventId: firstSeenISO}
+  // and carries over run to run, so an event missing for a day keeps its date.
   // Fail closed: a bad fetch must not reset every firstSeen. Set FIRST_RUN=1 only for the very first publish.
-  const prevRun = process.env.FIRST_RUN ? { events: [] } : await fetch(new URL("events.json", SITE_URL), { signal: AbortSignal.timeout(15000) })
-    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-    .then((j) => { if (!Array.isArray(j?.events)) throw new Error("no events array"); return j; })
-    .catch((err) => { throw new Error(`Cannot read previous events.json from ${SITE_URL} (${err.message}); refusing to reset firstSeen. Set FIRST_RUN=1 if this is the first publish.`); });
-  const seen = new Map(prevRun.events.map((e) => [e.id, e.firstSeen || prevRun.builtAt]));
-  for (const e of events) e.firstSeen = seen.get(e.id) || builtAt;
+  const validDate = (x) => typeof x === "string" && Number.isFinite(Date.parse(x));
+  const seen = new Map();
+  if (process.env.FIRST_RUN !== "1") {
+    const prevUrl = new URL("events.json", SITE_URL.endsWith("/") ? SITE_URL : `${SITE_URL}/`);
+    const prevRun = await fetchJSON(prevUrl, 15000)
+      .then((j) => {
+        if (!Array.isArray(j?.events)) throw new Error("no events array");
+        if (j.events.some((e) => typeof e?.id !== "string")) throw new Error("events entries without an id");
+        return j;
+      })
+      .catch((err) => { throw new Error(`Cannot read previous events.json from ${prevUrl} (${err.message}); refusing to reset firstSeen. Set FIRST_RUN=1 if this is the first publish.`); });
+    // Runs from before `seen` existed only have per-event firstSeen.
+    const old = prevRun.seen && typeof prevRun.seen === "object" ? Object.entries(prevRun.seen)
+      : prevRun.events.map((e) => [e.id, e.firstSeen || prevRun.builtAt]);
+    for (const [id, d] of old) if (validDate(d)) seen.set(id, d);
+    if (!seen.size) throw new Error(`previous events.json at ${prevUrl} has no usable history; refusing to reset firstSeen. Set FIRST_RUN=1 if that is intended.`);
+  }
+  for (const e of events) { if (!seen.has(e.id)) seen.set(e.id, builtAt); e.firstSeen = seen.get(e.id); }
+  // An event is only listed up to DAYS_AHEAD before it starts, so its start is at most firstSeen + DAYS_AHEAD.
+  const cutoff = now - (DAYS_AHEAD + 30) * 864e5;
+  for (const [id, d] of seen) if (Date.parse(d) < cutoff) seen.delete(id);
   await mkdir("docs", { recursive: true });
-  await writeFile("docs/events.json", JSON.stringify({ builtAt, events }, null, 2));
+  await writeFile("docs/events.json", JSON.stringify({ builtAt, seen: Object.fromEntries(seen), events }, null, 2));
   const digest = buildDigest(events);
   await writeFile("docs/digest.txt", digest);
   await writeFile("docs/index.html", buildPage(events, digest, builtAt));
@@ -252,7 +274,7 @@ function jsonLd(events) {
     offers: { "@type": "Offer", price: 0, priceCurrency: "INR", url: e.url, validFrom: e.firstSeen, availability: e.full ? "https://schema.org/SoldOut" : "https://schema.org/InStock" },
     ...(e.hosts.length ? { organizer: { "@type": "Organization", name: e.hosts.join(", "), url: e.url } } : {}),
     // Luma lists hosts, not speakers; at these meetups the hosts run the stage, so they stand in as performer.
-    ...(e.hosts.length ? { performer: e.hosts.map((name) => ({ "@type": "Organization", name })) } : {}),
+    ...(e.hosts.length ? { performer: e.hosts.map((name) => ({ "@type": e.groupHosts.includes(name) ? "PerformingGroup" : "Person", name })) } : {}),
   }));
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
