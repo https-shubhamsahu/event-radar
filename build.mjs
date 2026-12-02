@@ -120,8 +120,8 @@ async function main() {
       area: geo.full_address || geo.description || "Mumbai",
       city: geo.city || "Mumbai",
       hosts: (d?.hosts || c.hosts || []).map((h) => h.name).filter(Boolean).slice(0, 3),
-      // Luma has no person/group flag: a host with no first+last name pair, or named like its calendar, is a group.
-      groupHosts: (d?.hosts || c.hosts || []).filter((h) => h.name && (!h.first_name || !h.last_name || h.name === (d?.calendar || c.calendar)?.name)).map((h) => h.name).slice(0, 3),
+      // Luma has no person/group flag: a host with no first name, or named like its calendar, is a group.
+      groupHosts: (d?.hosts || c.hosts || []).filter((h) => h.name && (!h.first_name || h.name === (d?.calendar || c.calendar)?.name)).map((h) => h.name).slice(0, 3),
       going: c.guest_count || 0,
       food: uniq(text.match(FOOD_RE) || []),
       talks: uniq(text.match(TALK_RE) || []),
