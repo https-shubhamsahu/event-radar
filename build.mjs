@@ -137,8 +137,11 @@ async function main() {
   const builtAt = new Date().toISOString();
   // First time each event was listed here: the honest "on sale from" date for Google's offers.validFrom.
   // docs/ is not committed, so CI reads the previous run from the live site.
-  const prevRun = await fetch(new URL("events.json", SITE_URL), { signal: AbortSignal.timeout(15000) })
-    .then((r) => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] }));
+  // Fail closed: a bad fetch must not reset every firstSeen. Set FIRST_RUN=1 only for the very first publish.
+  const prevRun = process.env.FIRST_RUN ? { events: [] } : await fetch(new URL("events.json", SITE_URL), { signal: AbortSignal.timeout(15000) })
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then((j) => { if (!Array.isArray(j?.events)) throw new Error("no events array"); return j; })
+    .catch((err) => { throw new Error(`Cannot read previous events.json from ${SITE_URL} (${err.message}); refusing to reset firstSeen. Set FIRST_RUN=1 if this is the first publish.`); });
   const seen = new Map(prevRun.events.map((e) => [e.id, e.firstSeen || prevRun.builtAt]));
   for (const e of events) e.firstSeen = seen.get(e.id) || builtAt;
   await mkdir("docs", { recursive: true });
