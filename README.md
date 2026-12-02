@@ -20,7 +20,7 @@ GitHub turns off scheduled workflows after 60 days without repo activity. The `k
 node build.mjs
 ```
 
-Outputs `docs/index.html`, `docs/events.json`, `docs/digest.txt`, `docs/events.ics` and `docs/feed.xml`. Set `SITE_URL` to change the link in the digest.
+Outputs `docs/index.html`, `docs/events.json`, `docs/digest.txt`, `docs/events.ics` and `docs/feed.xml`. Set `SITE_URL` to change the link in the digest; it is also where the build reads the previous `events.json` (a trailing `/` is added if missing). If that read fails the build stops instead of resetting each event's first-seen date; set `FIRST_RUN=1` (exactly `1`) for the very first publish, or run the workflow by hand with `first_run` ticked.
 
 ## Tuning
 

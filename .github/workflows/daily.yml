@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 19 * * *" # 00:47 IST; off the hour and early, because GitHub ran the 06:30 slot about 6 h late
   workflow_dispatch:
+    inputs:
+      first_run:
+        description: Start firstSeen history from scratch (only for the very first publish, or after the live events.json is lost)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,6 +30,7 @@ jobs:
       - run: node build.mjs
         env:
           WA_CHANNEL_URL: ${{ vars.WA_CHANNEL_URL }}
+          FIRST_RUN: ${{ inputs.first_run && '1' || '' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
