@@ -329,6 +329,7 @@ function buildPage(events, digest, builtAt) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Free Tech Events in Mumbai This Week | Mumbai Event Radar</title>
 <meta name="description" content="${esc(description)}">
+<meta name="author" content="Shubham Sahu">
 <link rel="canonical" href="${esc(SITE_URL)}">
 <link rel="alternate" type="application/rss+xml" title="Free tech events in Mumbai" href="${esc(SITE_URL)}feed.xml">
 <link rel="alternate" type="text/calendar" title="Free tech events in Mumbai" href="${esc(ICS_URL)}">
@@ -401,7 +402,7 @@ ${events.map(card).join("\n") || '<p class="empty">No events right now.</p>'}
 <p class="empty" id="none" hidden>Nothing matches this filter.</p>
 <p class="intro">Every morning at 6:30 IST this page collects free, in-person AI, startup, crypto and developer events in Mumbai, Thane and Navi Mumbai from Luma, and drops paid and online ones. Subscribe to the calendar once and new events show up in your calendar by themselves.</p>
 <p class="intro"><b>Running a free tech event in Mumbai?</b> If it's on Luma, it shows up here on its own. To pin it to the top as a sponsored listing, email <a href="mailto:${CONTACT}?subject=${encodeURIComponent("Pin my event on Mumbai Event Radar")}">${CONTACT}</a>.</p>
-<footer>Listings come from Luma's public Discover feed. Register and submit on Luma yourself. <a href="${esc(SITE_URL)}feed.xml">RSS</a> · <a href="/privacy/">Privacy</a></footer>
+<footer>Listings come from Luma's public Discover feed. Register and submit on Luma yourself. Built by <a href="/">Shubham Sahu</a>. <a href="${esc(SITE_URL)}feed.xml">RSS</a> · <a href="/privacy/">Privacy</a></footer>
 </main>
 <script>
 const chips=[...document.querySelectorAll('.chip')],cards=[...document.querySelectorAll('.card')];
