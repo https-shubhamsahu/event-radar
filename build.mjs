@@ -108,6 +108,7 @@ async function main() {
     const ev = c.event, geo = ev.geo_address_info || {};
     const text = flatten(d?.description_mirror).replace(/\s+/g, " ").trim();
     const isTech = c.sources.some((s) => s.startsWith("cat-")) || TECH_RE.test(`${ev.name} ${text}`);
+    if (/\(online\)|\bvirtual event\b/i.test(ev.name) || /\bthis is an online event\b|📍\s*online\b/i.test(text) || /\bonline (event|session)\b/i.test(geo.description || "")) return null;
     if (!isTech || NOT_EVENT_RE.test(ev.name)) return null;
     const startDay = dayKey(ev.start_at), endDay = dayKey(ev.end_at || ev.start_at);
     return {
@@ -374,7 +375,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:32px}
 </style>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"cc6413a12f3d4cb29e824cf64f3d7f43"}'></script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-R10BYGZFYW"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-R10BYGZFYW',location.search.indexOf('ga_debug=1')>-1?{debug_mode:true}:{});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.wa');if(a)gtag('event','whatsapp_share');});</script>
+<script>if(location.hostname!=='shubham-sahu.me'||navigator.webdriver||(function(){try{return localStorage.getItem('nosus_me')==='1'}catch(e){}})())window['ga-disable-G-R10BYGZFYW']=true;window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-R10BYGZFYW',location.search.indexOf('ga_debug=1')>-1?{debug_mode:true}:{});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.wa');if(a)gtag('event','whatsapp_share');});</script>
 </head>
 <body>
 <main>
