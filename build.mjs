@@ -108,7 +108,7 @@ async function main() {
     const ev = c.event, geo = ev.geo_address_info || {};
     const text = flatten(d?.description_mirror).replace(/\s+/g, " ").trim();
     const isTech = c.sources.some((s) => s.startsWith("cat-")) || TECH_RE.test(`${ev.name} ${text}`);
-    if (/\(online\)|\bvirtual event\b/i.test(ev.name) || /\bthis is an online event\b/i.test(text)) return null;
+    if (/\(online\)|\bvirtual event\b/i.test(ev.name) || /\bthis is an online event\b|📍\s*online\b/i.test(text) || /\bonline (event|session)\b/i.test(geo.description || "")) return null;
     if (!isTech || NOT_EVENT_RE.test(ev.name)) return null;
     const startDay = dayKey(ev.start_at), endDay = dayKey(ev.end_at || ev.start_at);
     return {
